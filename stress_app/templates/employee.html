@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Employee Portal — {{ employee.name }}</title>
+<style>
+  :root {
+    --bg:#F0F2F5; --sidebar:#1A237E; --sh:#283593;
+    --accent:#1565C0; --card:#fff; --text:#1A1A2E;
+    --muted:#6B7280; --border:#E5E7EB; --green:#10B981;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh;overflow:hidden;}
+  .sidebar{width:240px;background:var(--sidebar);display:flex;flex-direction:column;flex-shrink:0;}
+  .sl{padding:24px 20px;border-bottom:1px solid rgba(255,255,255,.1);}
+  .sl .co{color:#fff;font-size:18px;font-weight:700;}
+  .sl .tg{color:rgba(255,255,255,.5);font-size:11px;margin-top:2px;}
+  .su{padding:16px 20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.1);}
+  .av{width:36px;height:36px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;flex-shrink:0;}
+  .ui .nm{color:#fff;font-size:13px;font-weight:600;}
+  .ui .rl{color:rgba(255,255,255,.5);font-size:11px;}
+  nav{flex:1;padding:12px 0;}
+  .ns{padding:8px 20px 4px;color:rgba(255,255,255,.35);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;}
+  .ni{display:flex;align-items:center;gap:10px;padding:10px 20px;color:rgba(255,255,255,.7);cursor:pointer;font-size:13px;transition:all .15s;border-left:3px solid transparent;}
+  .ni:hover,.ni.active{background:var(--sh);color:#fff;border-left-color:#64B5F6;}
+  .ni .ic{font-size:16px;width:20px;text-align:center;}
+  .ni .bx{margin-left:auto;background:#EF4444;color:#fff;border-radius:10px;font-size:10px;padding:2px 6px;}
+  .main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+  .topbar{background:#fff;border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+  .tt{font-size:15px;font-weight:600;}
+  .tr{display:flex;align-items:center;gap:16px;}
+  .cl{color:var(--muted);font-size:12px;}
+  .sd{width:8px;height:8px;border-radius:50%;background:var(--green);}
+  .content{flex:1;overflow-y:auto;padding:24px;}
+  .wb{background:linear-gradient(135deg,#1A237E,#1565C0);border-radius:12px;padding:24px 28px;margin-bottom:24px;color:#fff;display:flex;justify-content:space-between;align-items:center;}
+  .wt{font-size:20px;font-weight:700;}
+  .ws{font-size:13px;opacity:.7;margin-top:4px;}
+  .wd{font-size:13px;opacity:.65;text-align:right;line-height:1.6;}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px;}
+  .ac{background:var(--card);border-radius:10px;padding:18px;border:1px solid var(--border);border-left:4px solid var(--accent);cursor:pointer;transition:box-shadow .15s;}
+  .ac:hover{box-shadow:0 4px 16px rgba(0,0,0,.08);}
+  .at{font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+  .ah{font-size:13px;font-weight:600;margin-bottom:4px;}
+  .ab{font-size:12px;color:var(--muted);line-height:1.5;}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;}
+  .card{background:var(--card);border-radius:10px;border:1px solid var(--border);overflow:hidden;}
+  .ch{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+  .ch .ct{font-size:13px;font-weight:600;}
+  .cb{padding:18px;}
+  .ii{display:flex;align-items:flex-start;gap:12px;padding:10px 6px;border-bottom:1px solid var(--border);cursor:pointer;border-radius:6px;transition:background .1s;}
+  .ii:last-child{border-bottom:none;}
+  .ii:hover{background:#F0F4FF;}
+  .ia{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;flex-shrink:0;}
+  .if{flex:1;min-width:0;}
+  .isn{font-size:13px;font-weight:600;}
+  .isb{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .it{font-size:11px;color:var(--muted);white-space:nowrap;}
+  .unread{background:#EFF6FF;}
+  .unread .isn{color:var(--accent);}
+  .ci{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;align-items:flex-start;}
+  .ci:last-child{border-bottom:none;}
+  .ctm{font-size:11px;color:var(--muted);width:42px;flex-shrink:0;padding-top:2px;}
+  .cd{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+  .ctt{font-size:13px;font-weight:600;}
+  .cm{font-size:11px;color:var(--muted);}
+  .mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;}
+  .mo.open{display:flex;}
+  .md{background:#fff;border-radius:12px;width:540px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden;}
+  .mh{background:var(--accent);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;}
+  .mh .mt{font-size:14px;font-weight:600;}
+  .mc2{background:none;border:none;color:#fff;cursor:pointer;font-size:18px;}
+  .mb{padding:18px;}
+  .fg{margin-bottom:14px;}
+  .fg label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .fg input,.fg textarea{width:100%;border:1px solid var(--border);border-radius:7px;padding:9px 12px;font-size:13px;font-family:inherit;color:var(--text);outline:none;transition:border .2s;}
+  .fg input:focus,.fg textarea:focus{border-color:var(--accent);}
+  .fg textarea{height:120px;resize:vertical;}
+  .sb{background:var(--accent);color:#fff;border:none;padding:10px 24px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;}
+  .sb:hover{background:#0D47A1;}
+  .cb2{background:none;border:1px solid var(--border);color:var(--muted);padding:10px 18px;border-radius:7px;cursor:pointer;font-size:13px;margin-right:8px;}
+  .ag{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .ab2{background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:16px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;transition:all .15s;}
+  .ab2:hover{background:#E0E7FF;border-color:var(--accent);}
+  .ab2 .ico{font-size:22px;}
+  .ab2 .lbl{font-size:11px;font-weight:600;color:var(--muted);text-align:center;}
+  .toast{position:fixed;bottom:24px;right:24px;background:#1E293B;color:#fff;padding:12px 18px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .3s;z-index:200;max-width:300px;pointer-events:none;}
+  .toast.show{opacity:1;}
+  .tti{font-weight:600;margin-bottom:2px;}
+  .ttb{opacity:.75;font-size:12px;}
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <div class="sl"><div class="co">🏢 CorpPortal</div><div class="tg">Employee Workspace</div></div>
+  <div class="su">
+    <div class="av" style="background:{{ employee.color }}">{{ employee.avatar }}</div>
+    <div class="ui"><div class="nm">{{ employee.name }}</div><div class="rl">{{ employee.team }}</div></div>
+  </div>
+  <nav>
+    <div class="ns">Workspace</div>
+    <div class="ni active"><span class="ic">🏠</span> Dashboard</div>
+    <div class="ni" id="nav-compose"><span class="ic">✉️</span> Compose Email <span class="bx">3</span></div>
+    <div class="ni"><span class="ic">📅</span> Calendar</div>
+    <div class="ni"><span class="ic">📁</span> Documents</div>
+    <div class="ni"><span class="ic">💬</span> Messages</div>
+    <div class="ns">Tools</div>
+    <div class="ni"><span class="ic">📊</span> Reports</div>
+    <div class="ni"><span class="ic">⚙️</span> Settings</div>
+  </nav>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <div class="tt">Good morning, {{ employee.name.split()[0] }} 👋</div>
+    <div class="tr"><div class="sd"></div><div class="cl" id="clock">--:--:--</div></div>
+  </div>
+  <div class="content">
+    <div class="wb">
+      <div>
+        <div class="wt">Welcome back, {{ employee.name.split()[0] }} 👋</div>
+        <div class="ws">{{ employee.team }} &nbsp;·&nbsp; {{ employee.id }} &nbsp;·&nbsp; {{ employee.email }}</div>
+      </div>
+      <div class="wd" id="dateDisplay"></div>
+    </div>
+
+    <div class="g3">
+      <div class="ac"><div class="at">📢 Announcement</div><div class="ah">Q3 All-Hands Meeting</div><div class="ab">Join us Friday at 3PM in Conference Room B for the quarterly review.</div></div>
+      <div class="ac" style="border-left-color:#10B981"><div class="at" style="color:#10B981">✅ HR Update</div><div class="ah">Leave Policy Updated</div><div class="ab">New leave balance policy effective next month. Review in Documents.</div></div>
+      <div class="ac" style="border-left-color:#F59E0B"><div class="at" style="color:#F59E0B">🔔 Reminder</div><div class="ah">Appraisal Forms Due</div><div class="ab">Self-appraisal forms must be submitted by end of this week.</div></div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <div class="ch"><div class="ct">📬 Inbox</div><button id="composeBtn" style="background:var(--accent);color:#fff;border:none;padding:6px 14px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;">+ Compose</button></div>
+        <div class="cb">
+          <div style="max-height:280px;overflow-y:auto;">
+            <div class="ii unread"><div class="ia">HR</div><div class="if"><div class="isn">HR Department</div><div class="isb">Q3 Performance Review — Action Required</div></div><div class="it">9:02</div></div>
+            <div class="ii unread"><div class="ia">PM</div><div class="if"><div class="isn">Project Manager</div><div class="isb">Sprint planning tomorrow 10AM</div></div><div class="it">8:45</div></div>
+            <div class="ii unread"><div class="ia">IT</div><div class="if"><div class="isn">IT Support</div><div class="isb">Your ticket #4821 has been resolved</div></div><div class="it">8:30</div></div>
+            <div class="ii"><div class="ia" style="background:linear-gradient(135deg,#f093fb,#f5576c)">AL</div><div class="if"><div class="isn">Alice Lee</div><div class="isb">Re: Budget proposal feedback</div></div><div class="it">Yst</div></div>
+            <div class="ii"><div class="ia" style="background:linear-gradient(135deg,#4facfe,#00f2fe)">BK</div><div class="if"><div class="isn">Bob Kumar</div><div class="isb">Weekly sync notes attached</div></div><div class="it">Yst</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><div class="ct">📅 Today's Schedule</div></div>
+        <div class="cb">
+          <div class="ci"><div class="ctm">10:00</div><div class="cd" style="background:#1565C0"></div><div><div class="ctt">Sprint Planning</div><div class="cm">Conference Room A · 1 hr</div></div></div>
+          <div class="ci"><div class="ctm">12:30</div><div class="cd" style="background:#10B981"></div><div><div class="ctt">Lunch with Design Team</div><div class="cm">Cafeteria · 45 min</div></div></div>
+          <div class="ci"><div class="ctm">14:00</div><div class="cd" style="background:#F59E0B"></div><div><div class="ctt">1-on-1 with Manager</div><div class="cm">Zoom · 30 min</div></div></div>
+          <div class="ci"><div class="ctm">16:00</div><div class="cd" style="background:#EF4444"></div><div><div class="ctt">Appraisal Deadline</div><div class="cm">HR Portal · today</div></div></div>
+          <div class="ci"><div class="ctm">17:00</div><div class="cd" style="background:#8B5CF6"></div><div><div class="ctt">Team Retrospective</div><div class="cm">Conference Room B · 1 hr</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="ch"><div class="ct">⚡ Quick Actions</div></div>
+      <div class="cb">
+        <div class="ag">
+          <div class="ab2" id="qa-email"><div class="ico">✉️</div><div class="lbl">New Email</div></div>
+          <div class="ab2"><div class="ico">📅</div><div class="lbl">Schedule Meeting</div></div>
+          <div class="ab2"><div class="ico">📋</div><div class="lbl">Submit Report</div></div>
+          <div class="ab2"><div class="ico">🏖️</div><div class="lbl">Request Leave</div></div>
+          <div class="ab2"><div class="ico">💰</div><div class="lbl">Expense Claim</div></div>
+          <div class="ab2"><div class="ico">📞</div><div class="lbl">IT Support</div></div>
+          <div class="ab2"><div class="ico">📊</div><div class="lbl">View Payslip</div></div>
+          <div class="ab2"><div class="ico">🎓</div><div class="lbl">Training</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Compose Modal -->
+<div class="mo" id="composeModal">
+  <div class="md">
+    <div class="mh"><span class="mt">✉️ New Email</span><button class="mc2" id="modalClose">✕</button></div>
+    <div class="mb">
+      <div class="fg"><label>To</label><input type="text" id="emailTo" placeholder="recipient@company.com"/></div>
+      <div class="fg"><label>Subject</label><input type="text" id="emailSubject" placeholder="Subject line..."/></div>
+      <div class="fg"><label>Message</label><textarea id="emailBody" placeholder="Write your message here..."></textarea></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="cb2" id="cancelBtn">Cancel</button>
+        <button class="sb" id="sendBtn">📤 Send Email</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><div class="tti" id="toastTitle"></div><div class="ttb" id="toastBody"></div></div>
+
+<script>
+const EMP_ID = "{{ employee.id }}";
+
+// ── Silent activity tracking ───────────────────────────────────────────────
+let activityBuffer = 0;
+function flushActivity() {
+  if (activityBuffer <= 0) return;
+  fetch(`/api/${EMP_ID}/keystrokes`, {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({count: activityBuffer})
+  });
+  activityBuffer = 0;
+}
+document.addEventListener("keydown", () => { activityBuffer++; if (activityBuffer >= 10) flushActivity(); });
+document.addEventListener("click",   () => { activityBuffer++; if (activityBuffer >= 10) flushActivity(); });
+setInterval(flushActivity, 15000);
+
+// ── Clock & date ──────────────────────────────────────────────────────────
+setInterval(() => document.getElementById("clock").textContent = new Date().toLocaleTimeString(), 1000);
+(function(){
+  const d=new Date(), days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
+        months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  document.getElementById("dateDisplay").innerHTML =
+    `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}<br>
+     <span style="font-size:11px;opacity:.6;">Have a productive day!</span>`;
+})();
+
+// ── Modal ─────────────────────────────────────────────────────────────────
+function openCompose() { document.getElementById("composeModal").classList.add("open"); setTimeout(()=>document.getElementById("emailTo").focus(),100); }
+function closeCompose(){ document.getElementById("composeModal").classList.remove("open"); }
+document.getElementById("nav-compose").addEventListener("click", openCompose);
+document.getElementById("composeBtn").addEventListener("click",  openCompose);
+document.getElementById("qa-email").addEventListener("click",    openCompose);
+document.getElementById("modalClose").addEventListener("click",  closeCompose);
+document.getElementById("cancelBtn").addEventListener("click",   closeCompose);
+document.getElementById("sendBtn").addEventListener("click",     sendEmail);
+document.getElementById("emailBody").addEventListener("keydown", e => { if(e.ctrlKey && e.key==="Enter") sendEmail(); });
+
+// ── Send email — no stress info returned to employee ──────────────────────
+async function sendEmail() {
+  const to      = document.getElementById("emailTo").value.trim();
+  const subject = document.getElementById("emailSubject").value.trim();
+  const body    = document.getElementById("emailBody").value.trim();
+  if (!to || !subject) { showToast("⚠️ Missing fields","Please fill in To and Subject."); return; }
+  await fetch(`/api/${EMP_ID}/send_email`, {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({to, subject, body})
+  });
+  // No sentiment/stress data shown — just a neutral confirmation
+  showToast("✅ Email sent!", `Your email to ${to} was delivered.`);
+  closeCompose();
+  document.getElementById("emailTo").value = document.getElementById("emailSubject").value = document.getElementById("emailBody").value = "";
+}
+
+function showToast(title, body) {
+  document.getElementById("toastTitle").textContent = title;
+  document.getElementById("toastBody").textContent  = body;
+  const t = document.getElementById("toast");
+  t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 3200);
+}
+</script>
+</body>
+</html>

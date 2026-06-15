@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HR Overview — Stress Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+  :root{--bg:#0D1117;--card:#161B22;--border:#21262D;--text:#E6EDF3;--muted:#7D8590;--green:#2ECC71;--yellow:#F39C12;--red:#E74C3C;--accent:#1F6FEB;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+  header{background:var(--card);border-bottom:1px solid var(--border);padding:0 32px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;}
+  .h-logo{font-size:15px;font-weight:700;}
+  .h-logo span{color:var(--accent);}
+  .h-right{display:flex;align-items:center;gap:14px;}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+  .live-lbl{color:var(--green);font-size:12px;font-weight:600;}
+  .clk{color:var(--muted);font-size:12px;}
+
+  .main{padding:28px 32px;max-width:1200px;margin:0 auto;}
+  h1{font-size:22px;font-weight:700;margin-bottom:6px;}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:28px;}
+
+  .emp-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+
+  /* Employee stress card */
+  .emp-card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .2s;position:relative;}
+  .emp-card:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,.4);}
+  .emp-card-header{padding:20px 22px 16px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--border);}
+  .emp-av{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:800;flex-shrink:0;}
+  .emp-info .name{font-size:16px;font-weight:700;}
+  .emp-info .meta{font-size:12px;color:var(--muted);margin-top:2px;}
+  .emp-status{margin-left:auto;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;}
+  .s-Low{background:#2ECC7122;color:#2ECC71;border:1px solid #2ECC7144;}
+  .s-Moderate{background:#F39C1222;color:#F39C12;border:1px solid #F39C1244;}
+  .s-High{background:#E74C3C22;color:#E74C3C;border:1px solid #E74C3C44;}
+
+  .emp-card-body{padding:20px 22px;}
+
+  /* Big R score display */
+  .r-row{display:flex;align-items:center;gap:16px;margin-bottom:18px;}
+  .r-big{font-size:52px;font-weight:900;line-height:1;}
+  .r-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+  .r-sub{font-size:12px;margin-top:3px;}
+
+  /* Gauge bar */
+  .gauge-bar{height:8px;background:#21262D;border-radius:4px;margin-bottom:18px;overflow:hidden;}
+  .gauge-fill{height:100%;border-radius:4px;transition:width .6s;}
+
+  /* S and D pills */
+  .sd-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:18px;}
+  .sd-pill{background:#0D1117;border-radius:8px;padding:10px 12px;border:1px solid var(--border);text-align:center;}
+  .sd-pill .pl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:4px;}
+  .sd-pill .pv{font-size:20px;font-weight:800;}
+
+  /* Quick stats row */
+  .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .stat{background:#0D1117;border-radius:8px;padding:9px 12px;border:1px solid var(--border);}
+  .stat .sl2{font-size:10px;color:var(--muted);margin-bottom:3px;}
+  .stat .sv{font-size:15px;font-weight:700;}
+
+  /* AI narrative strip */
+  .narrative{background:linear-gradient(90deg,#1F6FEB11,transparent);border:1px solid #1F6FEB22;border-radius:10px;padding:12px 14px;margin-top:14px;font-size:12px;line-height:1.5;color:#C0D4F5;font-style:italic;min-height:42px;}
+  .narrative .n-label{font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-style:normal;}
+
+  /* Hover CTA */
+  .cta{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(31,111,235,.15));padding:14px 22px;display:flex;align-items:center;justify-content:flex-end;gap:6px;opacity:0;transition:opacity .2s;}
+  .emp-card:hover .cta{opacity:1;}
+  .cta-btn{background:var(--accent);color:#fff;border:none;padding:7px 16px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;}
+
+  /* Alert bar */
+  .alert-bar{background:#E74C3C11;border:1px solid #E74C3C44;border-radius:10px;padding:11px 16px;margin-bottom:20px;display:none;align-items:center;gap:10px;font-size:13px;}
+  .alert-bar.show{display:flex;}
+  .alert-bar .ab-icon{font-size:18px;flex-shrink:0;}
+  .alert-bar .ab-text{color:#F5B7B1;line-height:1.4;}
+
+  /* Summary stats bar at top */
+  .summary-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+  .sb-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 18px;}
+  .sb-card .sbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:5px;}
+  .sb-card .sbv{font-size:24px;font-weight:800;}
+  .sb-card .sbs{font-size:11px;color:var(--muted);margin-top:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-logo">🛡️ <span>HR</span> Stress Intelligence — Overview</div>
+  <div class="h-right">
+    <div class="live-dot"></div>
+    <div class="live-lbl">Live</div>
+    <div class="clk" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<div class="main">
+  <h1>Team Wellness Dashboard</h1>
+  <div class="sub">Real-time burnout monitoring · Click an employee card to view detailed analysis</div>
+
+  <div class="summary-bar">
+    <div class="sb-card"><div class="sbl">👥 Employees Monitored</div><div class="sbv">2</div><div class="sbs">Active sessions</div></div>
+    <div class="sb-card"><div class="sbl">🔴 High Risk</div><div class="sbv" id="cnt-high" style="color:var(--red)">0</div><div class="sbs">Needs immediate attention</div></div>
+    <div class="sb-card"><div class="sbl">🟡 Moderate Risk</div><div class="sbv" id="cnt-mod" style="color:var(--yellow)">0</div><div class="sbs">Monitor closely</div></div>
+    <div class="sb-card"><div class="sbl">🟢 Low Risk</div><div class="sbv" id="cnt-low" style="color:var(--green)">2</div><div class="sbs">Healthy state</div></div>
+  </div>
+
+  <div class="alert-bar" id="alertBar">
+    <div class="ab-icon">🚨</div>
+    <div class="ab-text" id="alertText"></div>
+  </div>
+
+  <div class="emp-grid">
+    {% for emp in employees %}
+    <div class="emp-card" id="card-{{ emp.id }}" onclick="goDeep('{{ emp.id }}')">
+      <div class="emp-card-header">
+        <div class="emp-av" style="background:{{ emp.color }}">{{ emp.avatar }}</div>
+        <div class="emp-info">
+          <div class="name">{{ emp.name }}</div>
+          <div class="meta">{{ emp.team }} · {{ emp.id }}</div>
+        </div>
+        <div class="emp-status s-Low" id="status-{{ emp.id }}">● Low</div>
+      </div>
+      <div class="emp-card-body">
+        <div class="r-row">
+          <div>
+            <div class="r-big" id="r-{{ emp.id }}" style="color:#2ECC71">0.000</div>
+            <div class="r-label">Burnout Risk Score R</div>
+            <div class="r-sub" style="color:var(--muted)">R = 0.6 × S + 0.4 × D</div>
+          </div>
+        </div>
+        <div class="gauge-bar"><div class="gauge-fill" id="gauge-{{ emp.id }}" style="width:0%;background:#2ECC71"></div></div>
+        <div class="sd-row">
+          <div class="sd-pill"><div class="pl">S Sentiment</div><div class="pv" id="s-{{ emp.id }}" style="color:#3498DB">0.000</div></div>
+          <div class="sd-pill"><div class="pl">R Score</div><div class="pv" id="r2-{{ emp.id }}" style="color:#2ECC71">0.000</div></div>
+          <div class="sd-pill"><div class="pl">D Activity</div><div class="pv" id="d-{{ emp.id }}" style="color:#9B59B6">0.000</div></div>
+        </div>
+        <div class="stats-row">
+          <div class="stat"><div class="sl2">📧 Emails</div><div class="sv" id="em-{{ emp.id }}">0</div></div>
+          <div class="stat"><div class="sl2">⌨️ Activity</div><div class="sv" id="ks-{{ emp.id }}">0</div></div>
+          <div class="stat"><div class="sl2">⏱️ Session</div><div class="sv" id="sh-{{ emp.id }}">0.00h</div></div>
+        </div>
+        <div class="narrative" id="narr-{{ emp.id }}">
+          <div class="n-label">🤖 AI Narrative</div>
+          <span id="narr-text-{{ emp.id }}" style="color:var(--muted)">Waiting for first AI narrative...</span>
+        </div>
+      </div>
+      <div class="cta"><button class="cta-btn">View Full Analysis →</button></div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+const socket = io();
+socket.emit("join_hr");
+setInterval(() => document.getElementById("clock").textContent = new Date().toLocaleTimeString(), 1000);
+
+function goDeep(eid) { window.location.href = `/hr/emp/${eid}`; }
+
+function updateCard(d) {
+  const eid = d.emp_id;
+  if (!eid) return;
+  const {R, S, D, label, color} = d;
+
+  document.getElementById(`r-${eid}`).textContent  = R.toFixed(3);
+  document.getElementById(`r-${eid}`).style.color  = color;
+  document.getElementById(`r2-${eid}`).textContent = R.toFixed(3);
+  document.getElementById(`r2-${eid}`).style.color = color;
+  document.getElementById(`s-${eid}`).textContent  = S.toFixed(3);
+  document.getElementById(`d-${eid}`).textContent  = D.toFixed(3);
+  document.getElementById(`gauge-${eid}`).style.width      = (R * 100) + "%";
+  document.getElementById(`gauge-${eid}`).style.background = color;
+  document.getElementById(`em-${eid}`).textContent = d.email_count;
+  document.getElementById(`ks-${eid}`).textContent = d.total_keystrokes.toLocaleString();
+  document.getElementById(`sh-${eid}`).textContent = d.session_hours.toFixed(2) + "h";
+
+  const st = document.getElementById(`status-${eid}`);
+  st.textContent = `● ${label}`;
+  st.className = `emp-status s-${label}`;
+
+  // Update summary counters
+  const all = ["EMP001","EMP002"];
+  let high=0, mod=0, low=0;
+  all.forEach(id => {
+    const s = document.getElementById(`status-${id}`);
+    if (s) {
+      if (s.classList.contains("s-High")) high++;
+      else if (s.classList.contains("s-Moderate")) mod++;
+      else low++;
+    }
+  });
+  document.getElementById("cnt-high").textContent = high;
+  document.getElementById("cnt-mod").textContent  = mod;
+  document.getElementById("cnt-low").textContent  = low;
+
+  if (high > 0) {
+    const ab = document.getElementById("alertBar");
+    ab.classList.add("show");
+    document.getElementById("alertText").textContent = `⚠️ High stress detected. Click on the employee card to view details and take action.`;
+  }
+}
+
+// Auto-narrative update
+socket.on("auto_narrative", d => {
+  const el = document.getElementById(`narr-text-${d.emp_id}`);
+  if (el) { el.textContent = d.text; el.style.color = "#C0D4F5"; }
+});
+
+// Anomaly flash
+socket.on("ai_anomaly", d => {
+  const ab = document.getElementById("alertBar");
+  ab.classList.add("show");
+  document.getElementById("alertText").textContent =
+    `🚨 Anomaly: ${d.emp_name}'s stress spiked from R=${d.from_R} → ${d.to_R}. ${d.message}`;
+});
+
+socket.on("stress_update", updateCard);
+
+// Initial load
+async function loadAll() {
+  const data = await fetch("/api/all_stress").then(r=>r.json());
+  Object.values(data).forEach(updateCard);
+}
+loadAll();
+setInterval(loadAll, 5000);
+</script>
+</body>
+</html>

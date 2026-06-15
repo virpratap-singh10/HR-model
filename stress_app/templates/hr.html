@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HR Deep-Dive — {{ employee.name }}</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://js.puter.com/v2/"></script>
+<style>
+:root{
+  --bg:#0D1117;--card:#161B22;--border:#21262D;--border2:#30363D;
+  --text:#E6EDF3;--muted:#7D8590;--muted2:#8B949E;
+  --green:#2ECC71;--yellow:#F39C12;--red:#E74C3C;--blue:#3498DB;
+  --accent:#1F6FEB;--purple:#9B59B6;--teal:#1ABC9C;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+.header{background:var(--card);border-bottom:1px solid var(--border);padding:0 28px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.h-left{display:flex;align-items:center;gap:12px;}
+.back-btn{background:#21262D;color:var(--muted);border:1px solid var(--border);padding:6px 12px;border-radius:7px;cursor:pointer;font-size:12px;text-decoration:none;display:flex;align-items:center;gap:5px;transition:all .15s;}
+.back-btn:hover{color:var(--text);border-color:#555;}
+.h-logo{font-size:14px;font-weight:700;}
+.h-logo span{color:var(--accent);}
+.h-badge{background:#1F6FEB22;color:var(--accent);font-size:11px;padding:3px 10px;border-radius:12px;border:1px solid #1F6FEB44;font-weight:600;}
+.h-right{display:flex;align-items:center;gap:12px;}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.4)}}
+.live-lbl{color:var(--green);font-size:12px;font-weight:600;}
+.clk{color:var(--muted);font-size:12px;}
+.hbtn{background:#21262D;color:var(--muted);border:1px solid var(--border);padding:6px 14px;border-radius:7px;cursor:pointer;font-size:12px;}
+.hbtn:hover{color:var(--text);border-color:#555;}
+.ai-status{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;}
+.ai-status .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);}
+.main{padding:20px 28px;max-width:1440px;margin:0 auto;}
+.hero{display:grid;grid-template-columns:280px 1fr;gap:16px;margin-bottom:16px;}
+.stress-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;display:flex;flex-direction:column;align-items:center;}
+.emp-av{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;font-weight:800;margin-bottom:6px;}
+.emp-name{font-size:15px;font-weight:700;margin-bottom:1px;}
+.emp-meta{color:var(--muted);font-size:11px;margin-bottom:16px;}
+.gauge-wrap{position:relative;width:160px;height:88px;margin-bottom:10px;}
+.gauge-wrap svg{width:160px;height:88px;overflow:visible;}
+.gauge-value{position:absolute;bottom:0;left:50%;transform:translateX(-50%);text-align:center;}
+.g-num{font-size:26px;font-weight:800;transition:color .4s;}
+.g-lbl{font-size:10px;color:var(--muted);}
+.stress-label{font-size:16px;font-weight:800;padding:5px 20px;border-radius:30px;margin-bottom:14px;transition:all .4s;}
+.label-Low{background:#2ECC7122;color:#2ECC71;border:2px solid #2ECC7144;}
+.label-Moderate{background:#F39C1222;color:#F39C12;border:2px solid #F39C1244;}
+.label-High{background:#E74C3C22;color:#E74C3C;border:2px solid #E74C3C44;animation:highPulse 2s infinite;}
+@keyframes highPulse{0%,100%{box-shadow:0 0 0 0 #E74C3C44}50%{box-shadow:0 0 0 6px transparent}}
+.formula-row{display:flex;gap:8px;width:100%;}
+.f-pill{flex:1;background:#0D1117;border-radius:8px;padding:8px 6px;text-align:center;border:1px solid var(--border);}
+.f-lbl{color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:2px;}
+.f-val{font-size:16px;font-weight:800;transition:color .4s;}
+.hero-right{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;}
+.info-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
+.ic-label{color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+.ic-value{font-size:26px;font-weight:800;margin:4px 0 0;transition:color .3s;}
+.ic-sub{color:var(--muted);font-size:11px;margin-top:1px;}
+.bar-mini{height:4px;border-radius:2px;background:var(--border);margin-top:8px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:2px;transition:width .6s;}
+.charts-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:16px;}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
+.c-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
+.ai-narrative{background:linear-gradient(90deg,#1F6FEB0D,#9B59B608);border:1px solid #1F6FEB33;border-radius:12px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:flex-start;gap:14px;}
+.ai-icon{font-size:20px;flex-shrink:0;margin-top:1px;}
+.ai-n-label{font-size:9px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+.narr-spinner{width:8px;height:8px;border:1.5px solid #1F6FEB44;border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;display:none;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ai-n-text{font-size:13px;line-height:1.6;color:#C0D4F5;font-style:italic;}
+.ai-n-ts{font-size:10px;color:var(--muted);margin-top:5px;}
+.mood-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.mood-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
+.mood-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.mood-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+.mood-badge{font-size:11px;font-weight:700;padding:3px 10px;border-radius:10px;}
+.mood-text{font-size:12px;line-height:1.5;color:var(--text);}
+.mood-sub{font-size:11px;color:var(--muted);margin-top:4px;font-style:italic;}
+.anomaly-strip{display:none;background:linear-gradient(90deg,#E74C3C0D,transparent);border:1px solid #E74C3C55;border-radius:10px;padding:12px 16px;margin-bottom:12px;}
+.anomaly-strip.visible{display:flex;gap:12px;align-items:flex-start;}
+.an-icon{font-size:20px;flex-shrink:0;}
+.an-label{font-size:10px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;}
+.an-text{font-size:12px;color:#F5B7B1;line-height:1.5;}
+.an-ts{font-size:10px;color:var(--muted);margin-top:3px;}
+.bottom-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:16px;}
+.log-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.log-head{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.log-head .lt{font-size:12px;font-weight:700;}
+.log-head .lc{font-size:10px;color:var(--accent);background:#1F6FEB11;padding:2px 7px;border-radius:8px;border:1px solid #1F6FEB22;}
+.log-body{max-height:280px;overflow-y:auto;}
+.log-body::-webkit-scrollbar{width:3px;}
+.log-body::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.email-row{padding:9px 14px;border-bottom:1px solid #21262D66;font-size:12px;display:flex;justify-content:space-between;gap:8px;}
+.email-row:hover{background:#1C2128;}
+.email-row:last-child{border-bottom:none;}
+.e-subj{font-weight:600;font-size:12px;}
+.e-to{color:var(--muted);font-size:10px;margin-top:1px;}
+.e-time{color:var(--muted);white-space:nowrap;flex-shrink:0;font-size:10px;}
+.badge{font-size:10px;padding:2px 7px;border-radius:8px;font-weight:600;display:inline-block;margin-top:2px;}
+.b-pos{background:#2ECC7122;color:#2ECC71;}
+.b-neg{background:#E74C3C22;color:#E74C3C;}
+.b-neu{background:#7D859022;color:#7D8590;}
+.b-ah{background:#F39C1222;color:#F39C12;margin-left:3px;}
+.tone-item{padding:12px 14px;border-bottom:1px solid #21262D66;}
+.tone-item:hover{background:#1C2128;}
+.tone-item:last-child{border-bottom:none;}
+.tone-header{display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap;}
+.tone-badge{font-size:10px;padding:2px 8px;border-radius:8px;font-weight:700;}
+.tone-Positive{background:#2ECC7122;color:#2ECC71;}
+.tone-Neutral{background:#7D859022;color:#7D8590;}
+.tone-Tense{background:#E74C3C22;color:#E74C3C;}
+.tone-Urgent{background:#F39C1222;color:#F39C12;}
+.tone-Passive-Aggressive{background:#9B59B622;color:#9B59B6;}
+.tone-Overwhelmed{background:#E74C3C33;color:#FF6B6B;}
+.tone-Professional{background:#3498DB22;color:#3498DB;}
+.tone-Anxious{background:#F39C1222;color:#F39C12;}
+.health-badge{font-size:10px;padding:2px 7px;border-radius:8px;font-weight:600;}
+.h-Good{background:#2ECC7122;color:#2ECC71;}
+.h-Fair{background:#F39C1222;color:#F39C12;}
+.h-Poor{background:#E74C3C22;color:#E74C3C;}
+.signal-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.urgency-chip{font-size:10px;padding:1px 7px;border-radius:8px;font-weight:600;}
+.u-Low{background:#2ECC7122;color:#2ECC71;}
+.u-Medium{background:#F39C1222;color:#F39C12;}
+.u-High{background:#E74C3C22;color:#E74C3C;}
+.tone-subj{font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.tone-tip{font-size:11px;color:#C0D4F5;line-height:1.45;margin-bottom:3px;}
+.tone-indicators{font-size:11px;color:var(--muted);margin-bottom:3px;}
+.tone-indicators span{background:#21262D;padding:1px 6px;border-radius:4px;margin-right:3px;font-style:italic;}
+.tone-rewrite{font-size:11px;color:#F39C12;margin-top:3px;padding:4px 8px;background:#F39C1211;border-radius:5px;border-left:2px solid #F39C12;}
+.tone-context{font-size:11px;color:#8B949E;margin-bottom:3px;font-style:italic;}
+.tone-time{font-size:10px;color:var(--muted);margin-top:4px;}
+.alert-item{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid #21262D66;align-items:flex-start;}
+.alert-item:last-child{border-bottom:none;}
+.a-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+.a-title{font-size:12px;font-weight:600;}
+.a-body{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4;}
+.a-time{font-size:10px;color:var(--muted);margin-top:2px;}
+.chat-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px;}
+.chat-head{padding:11px 16px;border-bottom:1px solid var(--border);background:linear-gradient(90deg,#9B59B60A,transparent);display:flex;align-items:center;justify-content:space-between;}
+.chat-title{font-size:12px;font-weight:700;display:flex;align-items:center;gap:7px;}
+.chat-badge{background:#9B59B622;color:#C39BD3;font-size:10px;padding:2px 8px;border-radius:8px;border:1px solid #9B59B633;font-weight:600;}
+.chat-messages{height:200px;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px;}
+.chat-messages::-webkit-scrollbar{width:3px;}
+.chat-messages::-webkit-scrollbar-thumb{background:var(--border2);}
+.chat-msg{max-width:82%;padding:8px 12px;border-radius:10px;font-size:12px;line-height:1.5;}
+.chat-msg.user{background:#1F6FEB22;border:1px solid #1F6FEB33;color:var(--text);align-self:flex-end;border-bottom-right-radius:3px;}
+.chat-msg.ai{background:#21262D;border:1px solid var(--border2);color:#C0D4F5;align-self:flex-start;border-bottom-left-radius:3px;}
+.chat-msg.ai.thinking{color:var(--muted);font-style:italic;}
+.chat-input-row{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;}
+.chat-input{flex:1;background:#0D1117;border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:12px;font-family:inherit;outline:none;transition:border .2s;}
+.chat-input:focus{border-color:var(--accent);}
+.chat-send{background:var(--accent);color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;}
+.chat-send:disabled{opacity:.4;cursor:not-allowed;}
+.ai-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px;}
+.ai-head{padding:11px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1F6FEB08,transparent);}
+.ai-title{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;}
+.ai-badge-label{background:#1F6FEB22;color:#64B5F6;font-size:10px;padding:2px 8px;border-radius:8px;font-weight:600;border:1px solid #1F6FEB33;}
+.ai-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.ai-btn{background:var(--accent);color:#fff;border:none;padding:7px 14px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;}
+.ai-btn:hover{background:#1a5fd4;}
+.ai-btn:disabled{opacity:.45;cursor:not-allowed;}
+.ai-btn2{background:#21262D;color:var(--muted2);border:1px solid var(--border);padding:7px 14px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;}
+.ai-btn2:hover{color:var(--text);border-color:#555;}
+.ai-body{padding:18px;min-height:80px;}
+.ai-placeholder{color:var(--muted);font-size:13px;text-align:center;padding:20px;line-height:1.8;}
+.ai-loading{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-size:13px;padding:20px;}
+.spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;}
+.ai-error{color:var(--red);font-size:13px;background:#E74C3C0A;padding:12px 16px;border-radius:8px;border:1px solid #E74C3C33;}
+.ai-result{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.ai-summary{grid-column:1/-1;background:#0D1117;border-radius:9px;padding:12px 14px;border-left:3px solid var(--accent);}
+.ai-summary .as-lbl{font-size:9px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.as-pill{padding:2px 8px;border-radius:8px;font-size:10px;font-weight:700;}
+.ai-summary .as-text{font-size:13px;line-height:1.55;}
+.ai-section{background:#0D1117;border-radius:9px;padding:12px 14px;}
+.ai-section .s-lbl{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;}
+.ai-section ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:5px;}
+.ai-section ul li{font-size:12px;line-height:1.5;display:flex;gap:7px;align-items:flex-start;}
+.ai-section ul li::before{content:"→";color:var(--accent);font-weight:700;flex-shrink:0;margin-top:1px;}
+.ai-message{grid-column:1/-1;background:linear-gradient(135deg,#1F6FEB08,#9B59B606);border-radius:9px;padding:12px 14px;border:1px solid #1F6FEB22;}
+.ai-message .am-lbl{font-size:9px;font-weight:700;color:#64B5F6;text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px;}
+.ai-message .am-text{font-size:13px;line-height:1.55;font-style:italic;color:#C0D4F5;}
+.u-Low{background:#2ECC7122;color:#2ECC71;}
+.u-Moderate{background:#F39C1222;color:#F39C12;}
+.u-High{background:#E74C3C22;color:#E74C3C;}
+.int-grid{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.int-card{background:#0D1117;border-radius:9px;padding:10px 12px;border:1px solid var(--border);}
+.int-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.int-items{list-style:none;padding:0;}
+.int-items li{font-size:11px;color:var(--muted2);line-height:1.6;padding:2px 0;display:flex;gap:5px;}
+.int-items li::before{content:"·";font-weight:700;flex-shrink:0;}
+.int-now{border-top:2px solid #E74C3C55;}
+.int-now .int-label{color:var(--red);}
+.int-today{border-top:2px solid #F39C1255;}
+.int-today .int-label{color:var(--yellow);}
+.int-week{border-top:2px solid #2ECC7155;}
+.int-week .int-label{color:var(--green);}
+.eod-result{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.eod-top{grid-column:1/-1;display:flex;align-items:center;gap:20px;background:#0D1117;border-radius:9px;padding:16px;}
+.score-ring{position:relative;width:72px;height:72px;flex-shrink:0;}
+.score-ring svg{width:72px;height:72px;}
+.sr-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;}
+.eod-meta .headline{font-size:14px;font-weight:700;margin-bottom:5px;}
+.eod-meta .r-chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:8px;display:inline-block;}
+.wb-section{grid-column:1/-1;background:#0D1117;border-radius:9px;padding:12px 14px;}
+.wb-title{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px;}
+.wb-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+.wb-row:last-child{margin-bottom:0;}
+.wb-label{font-size:11px;color:var(--muted2);width:120px;flex-shrink:0;}
+.wb-bar{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.wb-fill{height:100%;border-radius:3px;transition:width .8s;}
+.wb-val{font-size:11px;font-weight:700;width:30px;text-align:right;flex-shrink:0;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="h-left">
+    <a href="/hr" class="back-btn">← Overview</a>
+    <div class="h-logo">🛡️ <span>HR</span> Intelligence</div>
+    <div class="h-badge">{{ employee.name }}</div>
+  </div>
+  <div class="h-right">
+    <div class="ai-status"><div class="dot"></div><span id="aiStatusText">GPT-4o ready</span></div>
+    <button class="hbtn" onclick="resetSession()">↺ Reset</button>
+    <div class="live-dot"></div><div class="live-lbl">Live</div>
+    <div class="clk" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Hero -->
+  <div class="hero">
+    <div class="stress-card">
+      <div class="emp-av" style="background:{{ employee.color }}">{{ employee.avatar }}</div>
+      <div class="emp-name">{{ employee.name }}</div>
+      <div class="emp-meta">{{ employee.team }} · {{ employee.id }}</div>
+      <div class="gauge-wrap">
+        <svg viewBox="0 0 160 88">
+          <path d="M 12 86 A 68 68 0 0 1 148 86" fill="none" stroke="#21262D" stroke-width="12" stroke-linecap="round"/>
+          <path id="gaugeArc" d="M 12 86 A 68 68 0 0 1 148 86" fill="none" stroke="#2ECC71" stroke-width="12" stroke-linecap="round" stroke-dasharray="214" stroke-dashoffset="214"/>
+        </svg>
+        <div class="gauge-value"><div class="g-num" id="gaugeNum">0.000</div><div class="g-lbl">Risk Score R</div></div>
+      </div>
+      <div class="stress-label label-Low" id="stressLabel">Low Stress</div>
+      <div class="formula-row">
+        <div class="f-pill"><div class="f-lbl">S Sentiment</div><div class="f-val" id="sScore" style="color:#3498DB">0.000</div></div>
+        <div class="f-pill"><div class="f-lbl">R=0.6S+0.4D</div><div class="f-val" id="rScore" style="color:#2ECC71">0.000</div></div>
+        <div class="f-pill"><div class="f-lbl">D Activity</div><div class="f-val" id="dScore" style="color:#9B59B6">0.000</div></div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="info-card"><div class="ic-label">📧 Emails Sent</div><div class="ic-value" id="ic-emails" style="color:var(--blue)">0</div><div class="ic-sub">This session</div><div class="bar-mini"><div class="bar-fill" id="bar-emails" style="width:0%;background:var(--blue)"></div></div></div>
+      <div class="info-card"><div class="ic-label">⌨️ Activity Units</div><div class="ic-value" id="ic-keys" style="color:var(--yellow)">0</div><div class="ic-sub">Keys + clicks</div><div class="bar-mini"><div class="bar-fill" id="bar-keys" style="width:0%;background:var(--yellow)"></div></div></div>
+      <div class="info-card"><div class="ic-label">⏱️ Session Hours</div><div class="ic-value" id="ic-hours" style="color:var(--green)">0.00</div><div class="ic-sub">Active today</div><div class="bar-mini"><div class="bar-fill" id="bar-hours" style="width:0%;background:var(--green)"></div></div></div>
+      <div class="info-card"><div class="ic-label">💨 Activity Rate</div><div class="ic-value" id="ic-rate" style="color:var(--purple)">0</div><div class="ic-sub">Units / minute</div><div class="bar-mini"><div class="bar-fill" id="bar-rate" style="width:0%;background:var(--purple)"></div></div></div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-row">
+    <div class="chart-card"><div class="c-title">📈 Burnout Risk R — Live</div><canvas id="chartR" height="110"></canvas></div>
+    <div class="chart-card"><div class="c-title">🔀 Sentiment S vs Activity D</div><canvas id="chartSD" height="110"></canvas></div>
+    <div class="chart-card"><div class="c-title">⌨️ Activity Rate / min</div><canvas id="chartKeys" height="110"></canvas></div>
+  </div>
+
+  <!-- AI Narrative -->
+  <div class="ai-narrative">
+    <div class="ai-icon">🤖</div>
+    <div style="flex:1">
+      <div class="ai-n-label">AI Live Narrative <div class="narr-spinner" id="narrSpinner"></div> <span style="font-size:9px;color:var(--muted);font-weight:400;">auto-updates every 30s</span></div>
+      <div class="ai-n-text" id="narrativeText" style="color:var(--muted)">Initialising AI analysis...</div>
+      <div class="ai-n-ts" id="narrativeTs"></div>
+    </div>
+  </div>
+
+  <!-- Anomaly -->
+  <div class="anomaly-strip" id="anomalyStrip">
+    <div class="an-icon">🚨</div>
+    <div style="flex:1">
+      <div class="an-label">⚡ AI Anomaly Alert — Sudden Stress Spike</div>
+      <div class="an-text" id="anomalyText"></div>
+      <div class="an-ts" id="anomalyTs"></div>
+    </div>
+  </div>
+
+  <!-- Mood + Forecast -->
+  <div class="mood-row">
+    <div class="mood-card">
+      <div class="mood-header">
+        <div class="mood-title">🧠 AI Mood Assessment</div>
+        <div class="mood-badge" id="moodBadge" style="background:#2ECC7122;color:#2ECC71">Analysing...</div>
+      </div>
+      <div class="mood-text" id="moodText" style="color:var(--muted)">Waiting for first analysis...</div>
+      <div class="mood-sub" id="moodSub"></div>
+    </div>
+    <div class="mood-card">
+      <div class="mood-header">
+        <div class="mood-title">🔮 Predictive Risk Forecast</div>
+        <div class="mood-badge" id="forecastBadge" style="background:#3498DB22;color:#3498DB">Analysing...</div>
+      </div>
+      <div class="mood-text" id="forecastText" style="color:var(--muted)">Waiting for first analysis...</div>
+      <div class="mood-sub" id="forecastSub"></div>
+    </div>
+  </div>
+
+  <!-- Bottom 3 -->
+  <div class="bottom-3">
+    <div class="log-card">
+      <div class="log-head"><div class="lt">📤 Email Log</div><div class="lc" id="emailCount">0 emails</div></div>
+      <div class="log-body" id="emailLog"><div style="padding:16px;color:var(--muted);font-size:12px;text-align:center;">No emails yet.</div></div>
+    </div>
+    <div class="log-card">
+      <div class="log-head"><div class="lt">🚨 Stress Alerts</div><div class="lc" id="alertCount">0 alerts</div></div>
+      <div class="log-body" id="alertLog"><div style="padding:16px;color:var(--muted);font-size:12px;text-align:center;">No alerts yet.</div></div>
+    </div>
+    <div class="log-card">
+      <div class="log-head"><div class="lt">🧠 AI Tone Coach</div><div class="lc">AUTO · GPT-4o</div></div>
+      <div class="log-body" id="toneLog"><div style="padding:16px;color:var(--muted);font-size:12px;text-align:center;">Analyses every email in real-time.</div></div>
+    </div>
+  </div>
+
+  <!-- HR AI Chat -->
+  <div class="chat-panel">
+    <div class="chat-head">
+      <div class="chat-title">💬 Ask HR AI <span class="chat-badge">GPT-4o · Context-Aware</span></div>
+      <span style="font-size:11px;color:var(--muted);">Ask anything about this employee — fully context-aware</span>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-msg ai">👋 Hi! I have full live context on <strong>{{ employee.name }}</strong> — stress scores, email patterns, activity data, and mood. Try: <em>"Should I schedule a check-in?"</em> · <em>"What's driving the stress?"</em> · <em>"Draft a supportive message"</em> · <em>"Is this burnout?"</em></div>
+    </div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="chatInput" placeholder="Ask about stress patterns, interventions, draft messages..."/>
+      <button class="chat-send" id="chatSend" onclick="sendChat()">Send ↵</button>
+    </div>
+  </div>
+
+  <!-- Deep Analysis Panel -->
+  <div class="ai-panel">
+    <div class="ai-head">
+      <div class="ai-title">🤖 Deep AI Analysis <span class="ai-badge-label">GPT-4o via Puter.js · Unlimited</span></div>
+      <div class="ai-actions">
+        <button class="ai-btn2" id="interventionBtn" onclick="runInterventionPlan()">🎯 Intervention Plan</button>
+        <button class="ai-btn2" id="eodBtn"          onclick="runEODReport()">📋 End-of-Day Report</button>
+        <button class="ai-btn"  id="aiBtn"           onclick="runAnalysis()">✨ Full Analysis</button>
+      </div>
+    </div>
+    <div class="ai-body" id="aiBody">
+      <div class="ai-placeholder">
+        <div style="font-size:22px;margin-bottom:10px;">🤖</div>
+        <strong style="color:var(--text)">Three deep analysis modes — all powered by GPT-4o</strong><br><br>
+        <span style="color:var(--accent);">✨ Full Analysis</span> — comprehensive burnout breakdown with trajectory, risk factors, and a ready-to-send HR message<br>
+        <span style="color:var(--muted2);">🎯 Intervention Plan</span> — tiered action plan: do right now / today / this week, plus what to avoid<br>
+        <span style="color:var(--muted2);">📋 End-of-Day Report</span> — complete wellness summary with 5-dimension wellbeing scores
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EMP_ID   = "{{ employee.id }}";
+const EMP_NAME = "{{ employee.name }}";
+const socket   = io();
+socket.emit("join_hr");
+
+const MAX_PTS = 40;
+let lastLabel = "Low", alertCnt = 0, latestCtx = null, chatHistory = [];
+
+setInterval(() => document.getElementById("clock").textContent = new Date().toLocaleTimeString(), 1000);
+
+// ── Gauge ──────────────────────────────────────────────────────────────────
+function setGauge(r, color) {
+  const arc = document.getElementById("gaugeArc");
+  arc.style.strokeDashoffset = 214 - (r * 214);
+  arc.style.stroke = color;
+}
+
+// ── Charts ─────────────────────────────────────────────────────────────────
+const csc = {
+  x:{ticks:{color:"#7D8590",font:{size:9}},grid:{color:"#21262D"},border:{color:"#21262D"}},
+  y:{ticks:{color:"#7D8590",font:{size:9}},grid:{color:"#21262D"},border:{color:"#21262D"},min:0,max:1}
+};
+const chartR = new Chart(document.getElementById("chartR").getContext("2d"),{
+  type:"line",data:{labels:[],datasets:[{data:[],borderColor:"#E74C3C",backgroundColor:"#E74C3C15",fill:true,tension:.4,pointRadius:0,borderWidth:2}]},
+  options:{responsive:true,animation:false,plugins:{legend:{display:false}},scales:csc}
+});
+const chartSD = new Chart(document.getElementById("chartSD").getContext("2d"),{
+  type:"line",data:{labels:[],datasets:[
+    {label:"S",data:[],borderColor:"#3498DB",fill:false,tension:.4,pointRadius:0,borderWidth:2},
+    {label:"D",data:[],borderColor:"#9B59B6",fill:false,tension:.4,pointRadius:0,borderWidth:2}
+  ]},
+  options:{responsive:true,animation:false,plugins:{legend:{display:true,labels:{color:"#7D8590",font:{size:10},boxWidth:10}}},scales:csc}
+});
+const chartKeys = new Chart(document.getElementById("chartKeys").getContext("2d"),{
+  type:"bar",data:{labels:[],datasets:[{data:[],backgroundColor:"#F39C1244",borderColor:"#F39C12",borderWidth:1,borderRadius:3}]},
+  options:{responsive:true,animation:false,plugins:{legend:{display:false}},scales:{x:csc.x,y:{ticks:{color:"#7D8590",font:{size:9}},grid:{color:"#21262D"},min:0}}}
+});
+function pushChart(chart, label, ...vals) {
+  chart.data.labels.push(label);
+  vals.forEach((v,i) => chart.data.datasets[i].data.push(v));
+  if (chart.data.labels.length > MAX_PTS) { chart.data.labels.shift(); chart.data.datasets.forEach(ds=>ds.data.shift()); }
+  chart.update("none");
+}
+
+// ── UI update ──────────────────────────────────────────────────────────────
+function updateUI(d) {
+  if (d.emp_id && d.emp_id !== EMP_ID) return;
+  const {R,S,D,color,label,timestamp} = d;
+  setGauge(R, color);
+  document.getElementById("gaugeNum").textContent = R.toFixed(3);
+  document.getElementById("gaugeNum").style.color = color;
+  document.getElementById("rScore").textContent   = R.toFixed(3);
+  document.getElementById("rScore").style.color   = color;
+  document.getElementById("sScore").textContent   = S.toFixed(3);
+  document.getElementById("dScore").textContent   = D.toFixed(3);
+  const sl = document.getElementById("stressLabel");
+  sl.textContent = label + " Stress"; sl.className = "stress-label label-" + label;
+  document.getElementById("ic-emails").textContent = d.email_count;
+  document.getElementById("ic-keys").textContent   = d.total_keystrokes.toLocaleString();
+  document.getElementById("ic-hours").textContent  = d.session_hours.toFixed(2);
+  document.getElementById("ic-rate").textContent   = d.keystroke_rate_per_min;
+  document.getElementById("bar-emails").style.width = Math.min(100, d.email_count * 4) + "%";
+  document.getElementById("bar-keys").style.width   = Math.min(100, d.total_keystrokes / 10) + "%";
+  document.getElementById("bar-hours").style.width  = Math.min(100, d.session_hours / 10 * 100) + "%";
+  document.getElementById("bar-rate").style.width   = Math.min(100, d.keystroke_rate_per_min) + "%";
+  pushChart(chartR,    timestamp, R);
+  pushChart(chartSD,   timestamp, S, D);
+  pushChart(chartKeys, timestamp, d.keystroke_rate_per_min);
+  if (label !== lastLabel) { addStressAlert(label, R, color, timestamp); lastLabel = label; }
+}
+
+function addStressAlert(label, R, color, ts) {
+  const log = document.getElementById("alertLog");
+  if (log.querySelector("[style]")) log.innerHTML = "";
+  const msg = {
+    Low:"Stress normalised — employee appears calm.",
+    Moderate:"Stress elevated — recommend monitoring closely.",
+    High:"⚠️ High burnout risk — immediate check-in advised."
+  }[label];
+  const div = document.createElement("div");
+  div.className = "alert-item";
+  div.innerHTML = `<div class="a-dot" style="background:${color}"></div><div><div class="a-title" style="color:${color}">${label} Stress — R=${R.toFixed(3)}</div><div class="a-body">${msg}</div><div class="a-time">${ts}</div></div>`;
+  log.prepend(div);
+  alertCnt++;
+  document.getElementById("alertCount").textContent = alertCnt + " alert" + (alertCnt!==1?"s":"");
+}
+
+async function refreshEmails() {
+  const emails = await fetch(`/api/${EMP_ID}/emails`).then(r=>r.json());
+  if (!emails.length) return;
+  const log = document.getElementById("emailLog");
+  log.innerHTML = "";
+  document.getElementById("emailCount").textContent = emails.length + " email" + (emails.length!==1?"s":"");
+  [...emails].reverse().forEach(e => {
+    const s=e.sentiment, cls=s>0.05?"b-pos":s<-0.05?"b-neg":"b-neu", lbl=s>0.05?"😊 Positive":s<-0.05?"😟 Negative":"😐 Neutral";
+    const ah = e.after_hours ? '<span class="badge b-ah">🌙 After Hours</span>' : "";
+    log.innerHTML += `<div class="email-row"><div><div class="e-subj">${e.subject}</div><div class="e-to">→ ${e.to}</div><span class="badge ${cls}">${lbl}</span>${ah}</div><div class="e-time">${e.time}</div></div>`;
+  });
+}
+
+// ── Puter.js helpers ────────────────────────────────────────────────────────
+function setAIStatus(t) { document.getElementById("aiStatusText").textContent = t; }
+
+function extractJSON(text) {
+  if (!text || !text.trim()) throw new Error("Empty AI response");
+  try { return JSON.parse(text.trim()); } catch(e) {}
+  const f = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (f) { try { return JSON.parse(f[1].trim()); } catch(e) {} }
+  const s = text.indexOf("{"), e2 = text.lastIndexOf("}");
+  if (s !== -1 && e2 > s) { try { return JSON.parse(text.slice(s, e2+1)); } catch(e) {} }
+  throw new Error("Could not parse JSON from: " + text.slice(0,150));
+}
+
+async function puterAI(prompt) {
+  setAIStatus("🤖 Thinking...");
+  try {
+    const r = await puter.ai.chat(prompt, {model:"gpt-4o"});
+    const t = (typeof r==="string") ? r : (r?.message?.content || r?.toString() || "");
+    setAIStatus("✅ GPT-4o ready");
+    return t;
+  } catch(e) { setAIStatus("⚠️ " + e.message.slice(0,30)); throw e; }
+}
+
+async function fetchCtx() {
+  latestCtx = await fetch(`/api/${EMP_ID}/ai_context`).then(r=>r.json());
+  return latestCtx;
+}
+
+// Rich shared context block for all prompts
+function buildCtxBlock(ctx) {
+  const {stress:s, employee:e, recent_subjects, avg_sentiment, neg_email_count, anomaly_count, tone_flag_count, email_tips} = ctx;
+  const recentTones = (email_tips||[]).slice(-3).map(t=>`${t.tone_label}(${t.urgency_level||"?"})`).join(", ") || "None yet";
+  return `EMPLOYEE: ${e.name} | Team: ${e.team} | ID: ${e.id}
+LIVE BURNOUT METRICS (R = 0.6×S + 0.4×D):
+  R=${s.R} → ${s.label} Risk | S=${s.S} (sentiment volatility) | D=${s.D} (activity density)
+  Session: ${s.session_hours}h | Emails: ${s.email_count} (${neg_email_count} negative) | Activity rate: ${s.keystroke_rate_per_min} units/min
+  After-hours ratio: ${s.after_hours_ratio} | Avg sentiment: ${avg_sentiment} | Anomalies: ${anomaly_count} | Tone flags: ${tone_flag_count}
+  Recent email subjects: ${recent_subjects.join("; ")||"None"} | Recent tones: ${recentTones}`;
+}
+
+// ── FEATURE 1: Full Analysis ────────────────────────────────────────────────
+async function runAnalysis() {
+  const btn=document.getElementById("aiBtn"), body=document.getElementById("aiBody");
+  btn.disabled=true; btn.textContent="Analysing...";
+  body.innerHTML=`<div class="ai-loading"><div class="spinner"></div>GPT-4o running deep analysis...</div>`;
+  try {
+    const ctx = await fetchCtx();
+    const prompt = `You are an expert HR workplace wellness AI with real-time access to employee stress data.
+${buildCtxBlock(ctx)}
+
+Perform a thorough burnout risk analysis. Be precise — reference actual metric values. Do NOT give generic advice.
+
+Return ONLY valid JSON, no markdown:
+{
+  "summary": "2-3 sentence specific assessment referencing actual R/S/D values and their clinical significance",
+  "risk_factors": ["specific factor referencing a metric value", "factor 2", "factor 3", "factor 4"],
+  "recommendations": ["specific actionable step with rationale", "step 2", "step 3", "step 4"],
+  "urgency": "Low or Moderate or High",
+  "burnout_trajectory": "Improving or Stable or Worsening",
+  "primary_driver": "Sentiment or Activity or Both or Neither",
+  "hr_message": "A warm, empathetic 2-sentence message HR could send this employee today (do NOT mention monitoring or scores)",
+  "confidence": "Low or Medium or High"
+}`;
+    const raw=await puterAI(prompt), a=extractJSON(raw);
+    const tc={Improving:"#2ECC71",Stable:"#F39C12",Worsening:"#E74C3C"}[a.burnout_trajectory]||"#7D8590";
+    body.innerHTML=`
+      <div class="ai-result">
+        <div class="ai-summary">
+          <div class="as-lbl">📊 Assessment
+            <span class="as-pill u-${a.urgency}">${a.urgency} Urgency</span>
+            <span class="as-pill" style="background:${tc}22;color:${tc};">${a.burnout_trajectory}</span>
+            <span style="font-size:10px;color:var(--muted);">driver: ${a.primary_driver} · confidence: ${a.confidence}</span>
+          </div>
+          <div class="as-text">${a.summary}</div>
+        </div>
+        <div class="ai-section"><div class="s-lbl">⚠️ Risk Factors</div><ul>${(a.risk_factors||[]).map(f=>`<li>${f}</li>`).join("")}</ul></div>
+        <div class="ai-section"><div class="s-lbl">✅ Recommendations</div><ul>${(a.recommendations||[]).map(r=>`<li>${r}</li>`).join("")}</ul></div>
+        <div class="ai-message"><div class="am-lbl">💬 Suggested HR Message</div><div class="am-text">"${a.hr_message}"</div></div>
+      </div>`;
+  } catch(e){body.innerHTML=`<div class="ai-error">⚠️ ${e.message}</div>`;}
+  finally{btn.disabled=false;btn.textContent="✨ Full Analysis";}
+}
+
+// ── FEATURE 2: Auto-Narrative every 30s ─────────────────────────────────────
+let narrRunning=false;
+async function runAutoNarrative() {
+  if(narrRunning)return; narrRunning=true;
+  document.getElementById("narrSpinner").style.display="inline-block";
+  try {
+    const ctx=await fetchCtx();
+    const prompt=`You are a clinical HR stress analyst providing a real-time narrative update.
+${buildCtxBlock(ctx)}
+
+Write exactly 2 sentences for the HR manager monitoring this employee right now:
+Sentence 1: Current stress state — reference the dominant metric (S or D, whichever is higher) and what it specifically means for this employee.
+Sentence 2: Forward-looking observation — based on the current trajectory, what should HR watch for in the next 30 minutes?
+Rules: Be clinical and direct. No hedging. No "Based on data" opener. Start with the employee's first name. Use actual numbers.`;
+    const text=await puterAI(prompt);
+    document.getElementById("narrativeText").textContent=text;
+    document.getElementById("narrativeText").style.color="#C0D4F5";
+    document.getElementById("narrativeTs").textContent="Updated: "+new Date().toLocaleTimeString();
+    await fetch(`/api/${EMP_ID}/save_narrative`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+  } catch(e){console.log("[Narrative]",e.message);}
+  finally{narrRunning=false;document.getElementById("narrSpinner").style.display="none";}
+}
+setTimeout(runAutoNarrative,3000);
+setInterval(runAutoNarrative,30000);
+
+// ── FEATURE 3: Tone Coach ────────────────────────────────────────────────────
+socket.on("stress_update",async function(d){
+  if(d.emp_id&&d.emp_id!==EMP_ID)return;
+  updateUI(d);refreshEmails();
+  if(d._new_email)runToneCoach(d._new_email);
+});
+
+async function runToneCoach(emailData) {
+  try {
+    const ctx=latestCtx||await fetchCtx();
+    const prompt=`You are an expert HR email wellness analyst.
+${buildCtxBlock(ctx)}
+
+This employee just sent an email:
+Subject: "${emailData.subject}"
+Body: "${emailData.body}"
+Pre-computed sentiment: ${emailData.sentiment}
+
+Analyse this email in context of their current stress metrics (R=${ctx.stress.R}, ${ctx.stress.label} risk).
+Be specific — quote actual words from the email in your indicators.
+
+Return ONLY valid JSON:
+{
+  "tone_label": "Positive or Neutral or Tense or Urgent or Passive-Aggressive or Overwhelmed or Professional or Anxious",
+  "stress_signal": true or false,
+  "stress_indicators": ["exact quoted word or phrase from the email"],
+  "communication_health": "Good or Fair or Poor",
+  "context_insight": "One sentence linking this email tone to their current R=${ctx.stress.R} stress level",
+  "tip": "Specific actionable HR tip referencing actual email content",
+  "rewrite": "Calmer subject line rewrite if stress_signal=true, else empty string",
+  "urgency_level": "Low or Medium or High",
+  "follow_up_needed": true or false
+}`;
+    const raw=await puterAI(prompt),result=extractJSON(raw);
+    result.subject=emailData.subject;result.time=new Date().toLocaleTimeString();result.emp_id=EMP_ID;
+    await fetch(`/api/${EMP_ID}/save_tone_tip`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(result)});
+    displayToneTip(result);
+  } catch(e){console.log("[ToneCoach]",e.message);}
+}
+
+function displayToneTip(tip) {
+  const log=document.getElementById("toneLog");
+  if(log.querySelector("[style]"))log.innerHTML="";
+  const tC=`tone-${(tip.tone_label||"Neutral").replace(/\s+/g,"-")}`;
+  const hC=`h-${tip.communication_health||"Fair"}`;
+  const uC=`u-${tip.urgency_level||"Low"}`;
+  const sc=tip.stress_signal?"#E74C3C":"#2ECC71", sl=tip.stress_signal?"⚠️ Stress":"✅ Clear";
+  const fu=tip.follow_up_needed?`<span style="background:#F39C1222;color:#F39C12;font-size:10px;padding:2px 7px;border-radius:8px;font-weight:600;">📞 Follow-up</span>`:"";
+  const ind=(tip.stress_indicators||[]).length?`<div class="tone-indicators">Flagged: ${tip.stress_indicators.map(i=>`<span>${i}</span>`).join("")}</div>`:"";
+  const ctx=tip.context_insight?`<div class="tone-context">📊 ${tip.context_insight}</div>`:"";
+  const rw=tip.rewrite?`<div class="tone-rewrite">💡 Calmer: "${tip.rewrite}"</div>`:"";
+  const div=document.createElement("div");
+  div.className="tone-item";
+  div.innerHTML=`
+    <div class="tone-header">
+      <span class="tone-badge ${tC}">${tip.tone_label||"?"}</span>
+      <span class="health-badge ${hC}">${tip.communication_health||"?"}</span>
+      <span class="urgency-chip ${uC}">${tip.urgency_level||"?"}</span>
+      <div class="signal-dot" style="background:${sc}"></div>
+      <span style="font-size:10px;color:${sc};font-weight:600;">${sl}</span>${fu}
+    </div>
+    <div class="tone-subj">"${tip.subject}"</div>
+    ${ind}${ctx}
+    <div class="tone-tip">💬 ${tip.tip}</div>
+    ${rw}
+    <div class="tone-time">${tip.time}</div>`;
+  log.prepend(div);
+}
+
+socket.on("email_tone_update",tip=>{if(tip.emp_id===EMP_ID)displayToneTip(tip);});
+socket.on("auto_narrative",d=>{
+  if(d.emp_id!==EMP_ID)return;
+  document.getElementById("narrativeText").textContent=d.text;
+  document.getElementById("narrativeText").style.color="#C0D4F5";
+  document.getElementById("narrativeTs").textContent="Updated: "+d.timestamp;
+});
+socket.on("ai_anomaly",a=>{
+  if(a.emp_id!==EMP_ID)return;
+  document.getElementById("anomalyText").textContent=`R jumped ${a.from_R}→${a.to_R}. ${a.message}`;
+  document.getElementById("anomalyTs").textContent=a.timestamp;
+  document.getElementById("anomalyStrip").classList.add("visible");
+  setTimeout(()=>document.getElementById("anomalyStrip").classList.remove("visible"),60000);
+});
+
+// ── FEATURE 4: Mood + Predictive (every 45s) ────────────────────────────────
+let moodRunning=false;
+async function runMoodForecast() {
+  if(moodRunning)return;moodRunning=true;
+  try {
+    const ctx=await fetchCtx();
+    const prompt=`You are a workplace psychology AI.
+${buildCtxBlock(ctx)}
+
+Provide two rapid assessments based on current metrics:
+
+1. MOOD: Infer the employee's likely emotional state from email timing, tone patterns, and activity rhythm.
+2. FORECAST: Predict their stress trajectory over the next 60 minutes based on current R=${ctx.stress.R} direction.
+
+Return ONLY valid JSON:
+{
+  "mood_label": "Calm or Focused or Tense or Anxious or Frustrated or Exhausted or Engaged or Stressed",
+  "mood_color": "#hexcolor",
+  "mood_insight": "One specific sentence about their emotional state referencing a metric",
+  "mood_detail": "One sentence on what's likely causing this mood",
+  "forecast_label": "Improving or Stable or Escalating or Critical",
+  "forecast_color": "#hexcolor",
+  "forecast_text": "One specific prediction for next 60 minutes with a metric reference",
+  "forecast_trigger": "The specific metric or behaviour to watch"
+}`;
+    const raw=await puterAI(prompt),d=extractJSON(raw);
+    document.getElementById("moodBadge").textContent=d.mood_label;
+    document.getElementById("moodBadge").style.cssText=`background:${d.mood_color}22;color:${d.mood_color};font-size:11px;font-weight:700;padding:3px 10px;border-radius:10px;`;
+    document.getElementById("moodText").textContent=d.mood_insight;
+    document.getElementById("moodText").style.color="#E6EDF3";
+    document.getElementById("moodSub").textContent=d.mood_detail;
+    document.getElementById("forecastBadge").textContent=d.forecast_label;
+    document.getElementById("forecastBadge").style.cssText=`background:${d.forecast_color}22;color:${d.forecast_color};font-size:11px;font-weight:700;padding:3px 10px;border-radius:10px;`;
+    document.getElementById("forecastText").textContent=d.forecast_text;
+    document.getElementById("forecastText").style.color="#E6EDF3";
+    document.getElementById("forecastSub").textContent="Watch: "+d.forecast_trigger;
+  } catch(e){console.log("[MoodForecast]",e.message);}
+  finally{moodRunning=false;}
+}
+setTimeout(runMoodForecast,8000);
+setInterval(runMoodForecast,45000);
+
+// ── FEATURE 5: End-of-Day Report ────────────────────────────────────────────
+async function runEODReport() {
+  const btn=document.getElementById("eodBtn"),body=document.getElementById("aiBody");
+  btn.disabled=true;btn.textContent="Generating...";
+  body.innerHTML=`<div class="ai-loading"><div class="spinner"></div>Generating comprehensive wellness report...</div>`;
+  try {
+    const ctx=await fetchCtx();
+    const prompt=`You are a senior HR wellness specialist writing an end-of-day report.
+${buildCtxBlock(ctx)}
+
+Write a thorough, data-driven wellness report. Every point must reference actual numbers.
+
+Return ONLY valid JSON:
+{
+  "overall_rating": "Healthy or Needs Attention or At Risk",
+  "headline": "One specific sentence summarising the day with a metric",
+  "wellness_score": 72,
+  "energy_score": 68,
+  "focus_score": 75,
+  "communication_score": 65,
+  "workload_score": 60,
+  "positives": ["specific positive with metric evidence", "positive 2", "positive 3"],
+  "concerns": ["specific concern with metric", "concern 2"],
+  "tomorrow_actions": ["concrete action for tomorrow", "action 2", "action 3"],
+  "manager_note": "One candid private sentence for the manager summarising this employee's day"
+}
+Scores 0-100. overall_rating: wellness>=70=Healthy, 40-69=Needs Attention, <40=At Risk.`;
+    const raw=await puterAI(prompt),r=extractJSON(raw);
+    const sc=r.wellness_score, cc=sc>=70?"#2ECC71":sc>=40?"#F39C12":"#E74C3C";
+    const mkRing=(v,c)=>{const o=163-(v/100*163);return`<circle cx="35" cy="35" r="26" fill="none" stroke="#21262D" stroke-width="5"/><circle cx="35" cy="35" r="26" fill="none" stroke="${c}" stroke-width="5" stroke-dasharray="163" stroke-dashoffset="${o}" stroke-linecap="round" transform="rotate(-90 35 35)"/>`;};
+    const bars=[
+      {l:"Wellness",       v:r.wellness_score,      c:cc},
+      {l:"Energy",         v:r.energy_score||50,    c:"#F39C12"},
+      {l:"Focus",          v:r.focus_score||50,     c:"#3498DB"},
+      {l:"Communication",  v:r.communication_score||50, c:"#9B59B6"},
+      {l:"Workload Balance",v:r.workload_score||50,  c:"#2ECC71"},
+    ];
+    body.innerHTML=`
+      <div class="eod-result">
+        <div class="eod-top">
+          <div class="score-ring"><svg viewBox="0 0 70 70">${mkRing(sc,cc)}</svg><div class="sr-num" style="color:${cc}">${sc}</div></div>
+          <div class="eod-meta">
+            <div class="headline">${r.headline}</div>
+            <div class="r-chip" style="background:${cc}22;color:${cc};margin-top:5px;">${r.overall_rating}</div>
+          </div>
+        </div>
+        <div class="wb-section">
+          <div class="wb-title">📊 5-Dimension Wellbeing</div>
+          ${bars.map(b=>`<div class="wb-row"><div class="wb-label">${b.l}</div><div class="wb-bar"><div class="wb-fill" style="width:${b.v}%;background:${b.c}"></div></div><div class="wb-val" style="color:${b.c}">${b.v}</div></div>`).join("")}
+        </div>
+        <div class="ai-section"><div class="s-lbl">✅ Today's Positives</div><ul>${(r.positives||[]).map(p=>`<li>${p}</li>`).join("")}</ul></div>
+        <div class="ai-section"><div class="s-lbl">⚠️ Concerns</div><ul>${(r.concerns||[]).map(c=>`<li>${c}</li>`).join("")}</ul></div>
+        <div class="ai-section" style="grid-column:1/-1"><div class="s-lbl">📅 Actions for Tomorrow</div><ul>${(r.tomorrow_actions||[]).map(a=>`<li>${a}</li>`).join("")}</ul></div>
+        <div class="ai-message" style="grid-column:1/-1"><div class="am-lbl">📝 Private Manager Note</div><div class="am-text">${r.manager_note}</div></div>
+      </div>`;
+  } catch(e){body.innerHTML=`<div class="ai-error">⚠️ ${e.message}</div>`;}
+  finally{btn.disabled=false;btn.textContent="📋 End-of-Day Report";}
+}
+
+// ── FEATURE 6: Intervention Plan ────────────────────────────────────────────
+async function runInterventionPlan() {
+  const btn=document.getElementById("interventionBtn"),body=document.getElementById("aiBody");
+  btn.disabled=true;btn.textContent="Planning...";
+  body.innerHTML=`<div class="ai-loading"><div class="spinner"></div>Building personalised intervention plan...</div>`;
+  try {
+    const ctx=await fetchCtx();
+    const prompt=`You are a senior HR interventionist specialising in burnout prevention.
+${buildCtxBlock(ctx)}
+
+Design a concrete, tiered intervention plan. Every action must be specific and immediately executable.
+Reference actual metric values (R=${ctx.stress.R}, ${ctx.stress.label} risk) to justify the urgency of each tier.
+
+Return ONLY valid JSON:
+{
+  "overall_assessment": "2 sentences: current situation with specific metrics + urgency justification",
+  "immediate_actions": ["action to take within the next hour — be specific", "second immediate action"],
+  "today_actions": ["action to complete today", "second today action", "third today action"],
+  "week_actions": ["action for this week", "second week action", "third week action"],
+  "do_not_do": ["specific thing HR should avoid doing", "second thing to avoid"],
+  "conversation_starter": "Exact opening sentence for a supportive conversation today (natural, not clinical)"
+}`;
+    const raw=await puterAI(prompt),p=extractJSON(raw);
+    body.innerHTML=`
+      <div class="ai-result">
+        <div class="ai-summary"><div class="as-lbl">🎯 Personalised Intervention Plan</div><div class="as-text">${p.overall_assessment}</div></div>
+        <div class="int-grid">
+          <div class="int-card int-now"><div class="int-label">🔴 Do Right Now</div><ul class="int-items">${(p.immediate_actions||[]).map(a=>`<li>${a}</li>`).join("")}</ul></div>
+          <div class="int-card int-today"><div class="int-label">🟡 Do Today</div><ul class="int-items">${(p.today_actions||[]).map(a=>`<li>${a}</li>`).join("")}</ul></div>
+          <div class="int-card int-week"><div class="int-label">🟢 This Week</div><ul class="int-items">${(p.week_actions||[]).map(a=>`<li>${a}</li>`).join("")}</ul></div>
+        </div>
+        <div class="ai-section"><div class="s-lbl">🚫 Do NOT Do</div><ul>${(p.do_not_do||[]).map(a=>`<li>${a}</li>`).join("")}</ul></div>
+        <div class="ai-message"><div class="am-lbl">💬 Conversation Starter</div><div class="am-text">"${p.conversation_starter}"</div></div>
+      </div>`;
+  } catch(e){body.innerHTML=`<div class="ai-error">⚠️ ${e.message}</div>`;}
+  finally{btn.disabled=false;btn.textContent="🎯 Intervention Plan";}
+}
+
+// ── FEATURE 7: HR AI Chat ────────────────────────────────────────────────────
+async function sendChat() {
+  const input=document.getElementById("chatInput"),send=document.getElementById("chatSend");
+  const msg=input.value.trim();if(!msg)return;
+  input.value="";send.disabled=true;
+  const msgs=document.getElementById("chatMessages");
+  const uDiv=document.createElement("div");uDiv.className="chat-msg user";uDiv.textContent=msg;msgs.appendChild(uDiv);
+  const tDiv=document.createElement("div");tDiv.className="chat-msg ai thinking";tDiv.textContent="Thinking...";msgs.appendChild(tDiv);
+  msgs.scrollTop=msgs.scrollHeight;
+  try {
+    const ctx=await fetchCtx();
+    chatHistory.push({role:"user",content:msg});
+    const history=chatHistory.slice(-8).map(m=>`${m.role==="user"?"HR Manager":"AI"}: ${m.content}`).join("\n");
+    const prompt=`You are a helpful, expert HR AI assistant. You have full live context on this employee.
+${buildCtxBlock(ctx)}
+
+Answer the HR manager's question. Be specific, practical, and reference actual metrics when relevant.
+Keep answers concise (2-4 sentences) unless a detailed plan is explicitly asked for.
+If asked to draft a message, write it naturally — never mention monitoring systems or scores.
+
+Conversation:
+${history}
+
+Respond directly:`;
+    const reply=await puterAI(prompt);
+    chatHistory.push({role:"assistant",content:reply});
+    tDiv.className="chat-msg ai";tDiv.textContent=reply;
+  } catch(e){tDiv.className="chat-msg ai";tDiv.textContent="⚠️ "+e.message;}
+  finally{send.disabled=false;msgs.scrollTop=msgs.scrollHeight;input.focus();}
+}
+document.getElementById("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat();}});
+
+// ── Reset ──────────────────────────────────────────────────────────────────
+async function resetSession() {
+  await fetch(`/api/${EMP_ID}/reset`,{method:"POST"});
+  document.getElementById("emailLog").innerHTML='<div style="padding:16px;color:var(--muted);font-size:12px;text-align:center;">No emails yet.</div>';
+  document.getElementById("alertLog").innerHTML='<div style="padding:16px;color:var(--muted);font-size:12px;text-align:center;">No alerts yet.</div>';
+  document.getElementById("toneLog").innerHTML='<div style="padding:16px;color:var(--muted);font-size:12px;text-align:center;">Analyses every email in real-time.</div>';
+  document.getElementById("aiBody").innerHTML='<div class="ai-placeholder"><div style="font-size:22px;margin-bottom:8px;">🤖</div>Session reset. Click Full Analysis, Intervention Plan, or End-of-Day Report.</div>';
+  document.getElementById("anomalyStrip").classList.remove("visible");
+  document.getElementById("chatMessages").innerHTML=`<div class="chat-msg ai">Session reset. I'm ready — ask me anything about ${EMP_NAME}'s wellness.</div>`;
+  [chartR,chartSD,chartKeys].forEach(c=>{c.data.labels=[];c.data.datasets.forEach(ds=>ds.data=[]);c.update();});
+  lastLabel="Low";alertCnt=0;chatHistory=[];
+  document.getElementById("emailCount").textContent="0 emails";
+  document.getElementById("alertCount").textContent="0 alerts";
+}
+
+// ── Polling ────────────────────────────────────────────────────────────────
+setInterval(async()=>{const d=await fetch(`/api/${EMP_ID}/stress`).then(r=>r.json());updateUI(d);refreshEmails();},3000);
+fetch(`/api/${EMP_ID}/stress`).then(r=>r.json()).then(updateUI);
+refreshEmails();
+</script>
+</body>
+</html>
